@@ -26,6 +26,8 @@ Thumbs.db
 # Build and package outputs
 build/
 dist/
+frontend/node_modules/
+frontend/dist/
 *.egg-info/
 
 # Logs and temporary files
