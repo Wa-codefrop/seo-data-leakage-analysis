@@ -136,3 +136,37 @@ This is intentionally an educational and portfolio-focused project, not a produc
 ## Current status
 
 The repository is in a real-data phase, with a valid baseline flow and a leakage-aware comparison framework built around actual SEO metrics. The project remains intentionally honest about the limits of the dataset while still delivering a solid demonstration of ML workflow discipline.
+
+## Dashboard
+
+The FlyRank AI results dashboard presents the repository's experiment workflow, dataset, feature contract, and leakage investigation. It does not replace the existing notebooks or ML pipeline.
+
+The dashboard uses React and TypeScript with Vite, Recharts, and Lucide React. Its FastAPI service reads the active synthetic dataset from `data/raw/seo_content_performance.csv` and generated model comparison metrics from `outputs/model_comparison.csv`. Regenerate those pipeline artifacts from the project root with:
+
+```bash
+python -m src.pipeline
+```
+
+Install the Python dependencies, including the API runtime, in the active environment:
+
+```bash
+pip install -r requirements.txt
+```
+
+Start the API from the project root:
+
+```bash
+uvicorn backend.api:app --reload
+```
+
+In another terminal, start the dashboard:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open the local URL printed by Vite (normally `http://localhost:5173`). The API documentation is available at `http://localhost:8000/docs`.
+
+The dashboard includes Overview, Dataset, Leakage Investigation, Model Performance, Feature Importance, Prediction Demo, Experiments, and Project Story views. Dataset counts and feature availability are read from the current CSV and feature contract; experiment metrics are read from the generated comparison CSV. Feature importance is calculated on demand from a Random Forest fit to the leakage-aware feature matrix and is not a causal claim. The prediction demo remains unavailable unless a saved model artifact exists; the current sample prediction CSV copies labels and is deliberately not shown as inference. The separate UrbanScape workbook analysis is not combined with the synthetic decline-label experiment.
