@@ -1,165 +1,56 @@
-# FlyRank AI — Real SEO Performance Analysis and Data Leakage Review
+# SEO Data Leakage Analysis
 
-This project is a realistic machine learning and data-leakage portfolio exercise centered on a real SEO performance dataset: UrbanScape Apparel SEO Performance. The goal is not to build a production-grade SEO engine. The goal is to demonstrate disciplined ML reasoning: understand the data first, choose valid targets, engineer features carefully, compare models honestly, and explain where leakage can distort performance.
+An ML portfolio project by Wajeeh Hasan comparing how feature selection changes classification results. It includes Python experiments, a FastAPI results API, and a React dashboard.
 
-## Project purpose
+## Experiments
 
-The core learning objective is to show that a model is only as credible as its target definition and feature set. In this repository, the dataset is treated as the source of truth. We do not force a synthetic decline-label task onto real data. Instead, we work with what the data can legitimately support.
+| Experiment | Input | Target | Interface |
+| --- | --- | --- | --- |
+| Synthetic decline classification | Generated content records | Future decline label | Dashboard and `src.pipeline` |
+| UrbanScape snapshot classification | Bundled SEO workbook | Traffic above the training partition's 75th percentile | Python comparison and notebooks |
 
-This project explores:
-- SEO traffic and ranking behavior
-- feature groups such as technical SEO, content, conversion, and acquisition signals
-- time-aware model evaluation
-- leakage-sensitive feature design
-- honest interpretation of what can and cannot be predicted from the dataset
+These experiments use separate datasets and target definitions. The dashboard displays the synthetic experiment. It does not display the UrbanScape comparison.
 
-## At a glance
+## UrbanScape results
 
-This project is intentionally designed to show both the valid and invalid ways of modeling SEO performance. The real-data comparison below comes from the leakage audit flow in the notebooks and demonstrates why feature validity matters.
+The workbook contains 9,996 rows and 44 columns. Its provenance and measurement process have not been independently verified. The experiment classifies recorded traffic using descriptive and technical snapshot fields. Historical feature availability is unverified, so the results do not establish forecasting performance.
 
-| Feature set | Model | F1 | ROC-AUC |
-| --- | --- | ---: | ---: |
-| Safe | Logistic Regression | 0.9724 | 0.9997 |
-| Safe | Random Forest | 1.0000 | 1.0000 |
-| Leaky | Logistic Regression | 0.3566 | 0.5240 |
-| Leaky | Random Forest | 0.0000 | 0.5097 |
+The comparison uses the same chronological partitions for both feature sets. Records sharing a date stay together. The target threshold is calculated from training data only.
 
-The leaky configuration is included to illustrate how outcome-adjacent or future-window features can distort performance. The safe configuration is the honest estimate of the model's real predictive value on the UrbanScape dataset.
+| Feature set | Logistic regression F1 | Logistic regression ROC-AUC | Random forest F1 | Random forest ROC-AUC |
+| --- | ---: | ---: | ---: | ---: |
+| Restricted inputs | 0.3605 | 0.5317 | 0.0000 | 0.5181 |
+| Target source included | 0.9848 | 0.9999 | 1.0000 | 1.0000 |
 
-## Dataset
+The restricted model uses 13 allowlisted descriptive and technical fields. The second configuration adds `Organic_Traffic`, the variable that defines the answer. Its high scores demonstrate target leakage. Restricted ROC-AUC is close to 0.5, and the random forest predicts no positive cases at its default threshold.
 
-The active project uses the real UrbanScape Apparel SEO Performance dataset stored under the raw data directory. This is a publicly available SEO dataset used as a realistic benchmark for portfolio work.
+An earlier version reversed the feature-set labels and included `Organic_Traffic` in the configuration described as safe. It also calculated the label threshold using the full dataset. Those results are withdrawn. The corrected experiment, feature list, split sizes, and software versions are recorded in [the results report](docs/urbanscape_results.md).
 
-Important note:
-- The dataset is not a repeated-entity panel with one row per content item over many time points.
-- It is real-world SEO data and does not naturally define a clean decline-detection target in the way a synthetic leakage project often does.
-- Because of that, the project makes an honest decision: define valid prediction tasks from the real data, rather than inventing a synthetic target structure.
+## Run locally
 
-## Why this project matters
-
-A model can look excellent if it uses leakage. In SEO settings, this often happens when features are derived from the same business window as the outcome, or when the data structure implicitly encodes the label. This project demonstrates that idea clearly by comparing:
-
-- a leakage-safe feature set
-- a leakage-prone feature set that exaggerates performance
-
-The point is not to reward the leaky model. The point is to show why feature validity and temporal logic are essential.
-
-## Valid ML tasks supported by this dataset
-
-The real data supports realistic, honest tasks such as:
-- high-performance classification using traffic thresholds
-- traffic regression and performance ranking
-- segmentation and exploratory SEO analysis
-- technical and content-factor comparison
-
-The dataset does not cleanly support a repeated-entity decline prediction task without constructing a pseudo-entity structure that would not be grounded in the underlying data.
-
-## Repository structure
-
-```text
-.
-├── data/
-│   ├── raw/
-│   ├── processed/
-│   └── archive/
-├── notebooks/
-│   ├── 01_dataset_audit.ipynb
-│   ├── 02_exploratory_data_analysis.ipynb
-│   ├── 03_real_leakage_comparison.ipynb
-│   └── 04_findings_summary.ipynb
-├── src/
-│   ├── data/
-│   ├── features/
-│   ├── models/
-│   ├── evaluation/
-│   ├── utils/
-│   └── pipeline.py
-├── tests/
-├── docs/
-├── outputs/
-├── experiments/
-├── README.md
-├── requirements.txt
-├── pyproject.toml
-├── .github/
-├── LICENSE
-└── .gitignore
-```
-
-## Workflow
-
-The project follows a realistic ML workflow:
-
-1. audit the dataset and check schema, missingness, duplicates, and temporal structure
-2. define valid prediction targets from the data
-3. perform exploratory analysis on traffic, CTR, rank, technical performance, and acquisition signals
-4. train time-aware baseline models
-5. compare leakage-safe and leakage-prone features
-6. document the findings honestly and clearly
-
-## Project notebooks
-
-- [notebooks/01_dataset_audit.ipynb](notebooks/01_dataset_audit.ipynb): dataset audit and data-quality checks
-- [notebooks/02_exploratory_data_analysis.ipynb](notebooks/02_exploratory_data_analysis.ipynb): SEO exploration across traffic, rank, and performance metrics
-- [notebooks/03_real_leakage_comparison.ipynb](notebooks/03_real_leakage_comparison.ipynb): safe-vs-leaky baseline comparison on the real dataset
-- [notebooks/04_findings_summary.ipynb](notebooks/04_findings_summary.ipynb): final interpretation and business conclusion
-
-## Setup
+Use Python 3.10 or later from the repository root.
 
 ```bash
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-## Run the checks
-
-```bash
+python -m pip install -r requirements.txt
 python -m pytest -q
 ```
 
-## Key findings
+Run the UrbanScape comparison and write its report.
 
-The project’s central finding is straightforward:
+```bash
+python -m src.models.compare_real_baselines
+```
 
-- a real SEO dataset can support a valid business-oriented ML analysis
-- the dataset should determine the target and the task
-- leakage can inflate metrics dramatically when the feature set contains outcome-adjacent or future-window information
-- a careful time-aware split and feature audit are essential for credible results
-
-The project therefore demonstrates a portfolio-worthy lesson: strong metrics are not enough; valid task definition and leakage-safe feature engineering are what make the model trustworthy.
-
-## Limitations
-
-This is intentionally an educational and portfolio-focused project, not a production SEO platform. It avoids overclaiming and focuses on transparent analysis, realistic feature choices, and honest interpretation of model uncertainty.
-
-## Current status
-
-The repository is in a real-data phase, with a valid baseline flow and a leakage-aware comparison framework built around actual SEO metrics. The project remains intentionally honest about the limits of the dataset while still delivering a solid demonstration of ML workflow discipline.
-
-## Dashboard
-
-The FlyRank AI results dashboard presents the repository's experiment workflow, dataset, feature contract, and leakage investigation. It does not replace the existing notebooks or ML pipeline.
-
-The dashboard uses React and TypeScript with Vite, Recharts, and Lucide React. Its FastAPI service reads the active synthetic dataset from `data/raw/seo_content_performance.csv` and generated model comparison metrics from `outputs/model_comparison.csv`. Regenerate those pipeline artifacts from the project root with:
+Generate the separate synthetic experiment's dashboard artifacts.
 
 ```bash
 python -m src.pipeline
-```
-
-Install the Python dependencies, including the API runtime, in the active environment:
-
-```bash
-pip install -r requirements.txt
-```
-
-Start the API from the project root:
-
-```bash
 uvicorn backend.api:app --reload
 ```
 
-In another terminal, start the dashboard:
+In another terminal, start the frontend. Node.js and npm are required.
 
 ```bash
 cd frontend
@@ -167,6 +58,14 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite (normally `http://localhost:5173`). The API documentation is available at `http://localhost:8000/docs`.
+Open the URL printed by Vite, normally `http://localhost:5173`. API documentation is at `http://localhost:8000/docs`.
 
-The dashboard includes Overview, Dataset, Leakage Investigation, Model Performance, Feature Importance, Prediction Demo, Experiments, and Project Story views. Dataset counts and feature availability are read from the current CSV and feature contract; experiment metrics are read from the generated comparison CSV. Feature importance is calculated on demand from a Random Forest fit to the leakage-aware feature matrix and is not a causal claim. The prediction demo remains unavailable unless a saved model artifact exists; the current sample prediction CSV copies labels and is deliberately not shown as inference. The separate UrbanScape workbook analysis is not combined with the synthetic decline-label experiment.
+## Code to review
+
+- [Feature selection and chronological partitions](src/models/real_baselines.py)
+- [Restricted and leaked comparison](src/models/compare_real_baselines.py)
+- [Regression tests for target leakage](tests/test_leakage_comparison.py)
+- [Synthetic feature contract](docs/data_contract.md)
+- [Dashboard API](backend/api.py) and [React application](frontend/src/App.tsx)
+
+The API leaves interactive prediction unavailable until a saved model is supported. The pipeline exports held-out model predictions and a confusion matrix for the synthetic experiment. Neither experiment demonstrates that changing an SEO attribute causes traffic to improve.
