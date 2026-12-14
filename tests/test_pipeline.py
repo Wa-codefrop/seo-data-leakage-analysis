@@ -54,7 +54,11 @@ def test_write_prediction_sample_artifact_creates_real_rows(tmp_path):
     df = generate_dataset(n_records=80, output_path=out)
     artifact_path = tmp_path / "predictions.csv"
 
-    write_prediction_sample_artifact(df, artifact_path, n_rows=3)
+    predictions = 1 - df["is_declining_label"]
+    write_prediction_sample_artifact(df, artifact_path, n_rows=3, predictions=predictions)
+    saved = pd.read_csv(artifact_path)
+    assert saved["predicted_declining"].tolist() == predictions.head(3).tolist()
+    assert saved["predicted_declining"].tolist() != saved["is_declining_label"].tolist()
 
     assert artifact_path.exists()
     lines = artifact_path.read_text().strip().splitlines()
@@ -86,3 +90,10 @@ def test_metrics_are_computable_on_small_labels():
     assert metrics["roc_auc"] >= 0
     assert metrics["pr_auc"] >= 0
     assert precision_at_50(y_true, y_score) >= 0
+
+
+def test_prediction_export_requires_model_outputs(tmp_path):
+    import pytest
+    frame = pd.DataFrame({"content_id": ["a"], "is_declining_label": [1]})
+    with pytest.raises(ValueError, match="model prediction"):
+        write_prediction_sample_artifact(frame, tmp_path / "predictions.csv")

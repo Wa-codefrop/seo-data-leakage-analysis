@@ -1,4 +1,6 @@
-# Data Contract
+# Synthetic experiment data contract
+
+This contract applies to `src.pipeline` and the dashboard. The separate UrbanScape workbook experiment is documented in [its results report](urbanscape_results.md).
 
 ## Dataset
 

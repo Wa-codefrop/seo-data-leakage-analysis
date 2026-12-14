@@ -13,18 +13,60 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 
-def prepare_model_frame(df: pd.DataFrame, target_col: str = "Organic_Traffic") -> pd.DataFrame:
-    """Create a leakage-safe, prediction-time feature frame for SEO modeling.
+# Technical and descriptive snapshot fields used for the restricted baseline.
+# Their historical availability is unverified, so this is a retrospective experiment.
+RESTRICTED_FEATURES = (
+    "Primary Keywords", "Secondary Keywords", "Long-Tail Keywords", "Location",
+    "Media Type", "Device Type", "Keyword_Difficulty", "Page_Load_Time (sec)",
+    "Core_Web_Vitals_LCP (sec)", "Core_Web_Vitals_FID (ms)",
+    "Core_Web_Vitals_CLS", "Technical_SEO_Errors", "Time_to_First_Byte_TTFB (ms)",
+)
 
-    The dataset is not a panel with repeated entities over time, so the honest target
-    is a binary high-performance flag derived from the true traffic distribution. We
-    also create a chronological date field to enable a time-aware split.
-    """
+
+def chronological_split(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Split distinct dates 70/15/15, keeping each date in a single partition."""
+    ordered = df.sort_values("published_date", kind="mergesort")
+    dates = ordered["published_date"].drop_duplicates().sort_values().tolist()
+    if len(dates) < 7 or ordered["published_date"].isna().any():
+        raise ValueError("At least seven distinct, non-missing dates are required.")
+    train_boundary = dates[int(len(dates) * 0.7)]
+    test_boundary = dates[int(len(dates) * 0.85)]
+    return (
+        ordered.loc[ordered["published_date"] < train_boundary].copy(),
+        ordered.loc[(ordered["published_date"] >= train_boundary)
+                    & (ordered["published_date"] < test_boundary)].copy(),
+        ordered.loc[ordered["published_date"] >= test_boundary].copy(),
+    )
+
+
+def prepare_model_frame(df: pd.DataFrame, target_col: str = "Organic_Traffic") -> pd.DataFrame:
+    """Define high traffic using the training partition's 75th percentile."""
     out = df.copy()
-    out["published_date"] = pd.to_datetime(out["Date"])
-    threshold = out[target_col].quantile(0.75)
+    out["published_date"] = pd.to_datetime(out["Date"], errors="raise")
+    out = out.sort_values("published_date", kind="mergesort").reset_index(drop=True)
+    train, _, _ = chronological_split(out)
+    threshold = float(train[target_col].quantile(0.75))
+    if not pd.notna(threshold) or out[target_col].isna().any():
+        raise ValueError("The target source must contain observed values.")
     out["high_performance_flag"] = (out[target_col] >= threshold).astype(int)
-    return out.sort_values("published_date").reset_index(drop=True)
+    out.attrs["target_source"] = target_col
+    out.attrs["target_threshold"] = threshold
+    return out
+
+
+def select_feature_columns(df: pd.DataFrame, leakage: bool = False,
+                           target_col: str = "high_performance_flag") -> list[str]:
+    """Use an allowlist, adding the target source only for the leakage control."""
+    source = df.attrs.get("target_source", "Organic_Traffic")
+    columns = [name for name in RESTRICTED_FEATURES
+               if name in df.columns and name not in {source, target_col}]
+    if leakage:
+        if source not in df.columns or source == target_col:
+            raise ValueError("The leakage control requires the original target source.")
+        columns.append(source)
+    if not columns:
+        raise ValueError("No supported feature columns are available.")
+    return columns
 
 
 def _make_preprocessor(X: pd.DataFrame) -> ColumnTransformer:
@@ -54,23 +96,12 @@ def _make_preprocessor(X: pd.DataFrame) -> ColumnTransformer:
 
 
 def train_real_baselines(df: pd.DataFrame, target_col: str = "high_performance_flag") -> dict[str, dict[str, float]]:
-    """Train leakage-safe baseline models using a time-aware split."""
+    """Train restricted snapshot baselines with disjoint chronological partitions."""
     if target_col not in df.columns:
         raise KeyError(f"Target column '{target_col}' not found in data.")
 
-    ordered = df.sort_values("published_date").reset_index(drop=True)
-    n = len(ordered)
-    train_end = int(n * 0.7)
-    val_end = int(n * 0.85)
-
-    train_df = ordered.iloc[:train_end].copy()
-    val_df = ordered.iloc[train_end:val_end].copy()
-    test_df = ordered.iloc[val_end:].copy()
-
-    feature_cols = [
-        col for col in ordered.columns
-        if col not in {"Date", "Month", "Year", "Quarter", "Time Of Day", "high_performance_flag", "published_date", target_col}
-    ]
+    train_df, val_df, test_df = chronological_split(df)
+    feature_cols = select_feature_columns(df, target_col=target_col)
 
     X_train = train_df[feature_cols]
     y_train = train_df[target_col]

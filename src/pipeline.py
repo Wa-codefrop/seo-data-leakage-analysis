@@ -40,9 +40,9 @@ def generate_results_table(df: pd.DataFrame) -> pd.DataFrame:
         train_df, _, test_df = time_aware_split(table, date_col="published_date")
 
         # Use the same baseline model family for both experiments.
-        X_train = train_df.drop(columns=["is_declining_label"])
+        X_train = train_df.drop(columns=["is_declining_label", "published_date"])
         y_train = train_df["is_declining_label"]
-        X_test = test_df.drop(columns=["is_declining_label"])
+        X_test = test_df.drop(columns=["is_declining_label", "published_date"])
         y_test = test_df["is_declining_label"]
 
         # Fit a logistic regression and random forest model across the same split.
@@ -71,7 +71,7 @@ def generate_results_table(df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(experiments)
 
 
-def write_prediction_sample_artifact(df: pd.DataFrame, output_path: str | Path = PROJECT_ROOT / "outputs" / "predictions" / "predictions.csv", n_rows: int = 3) -> None:
+def write_prediction_sample_artifact(df: pd.DataFrame, output_path: str | Path = PROJECT_ROOT / "outputs" / "predictions" / "predictions.csv", n_rows: int = 3, *, predictions: pd.Series | None = None) -> None:
     """Write a sample prediction artifact using a real, deterministic slice of records.
 
     Args:
@@ -82,8 +82,10 @@ def write_prediction_sample_artifact(df: pd.DataFrame, output_path: str | Path =
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
+    if predictions is None or len(predictions) != len(df):
+        raise ValueError("Supply one model prediction per held-out row.")
     sample = df.head(n_rows).copy()
-    sample["predicted_declining"] = sample["is_declining_label"].where(sample["is_declining_label"].notna(), 0)
+    sample["predicted_declining"] = list(predictions[:n_rows])
     sample[["content_id", "is_declining_label", "predicted_declining"]].to_csv(output_path, index=False)
 
 
@@ -175,11 +177,22 @@ def main() -> None:
     metrics_summary.name = "mean_metric"
     metrics_summary.to_frame().T.to_csv(metrics_dir / "demo_metrics.csv", index=False)
 
-    write_prediction_sample_artifact(df, predictions_dir / "predictions.csv", n_rows=3)
+    restricted = build_feature_matrix(df, leaked=False)
+    train, _, test = time_aware_split(restricted)
+    X_train = train.drop(columns=["is_declining_label", "published_date"])
+    X_test = test.drop(columns=["is_declining_label", "published_date"])
+    model = make_pipelines(X_train)["random_forest"]
+    model.fit(X_train, train["is_declining_label"])
+    predictions = pd.Series(model.predict(X_test), index=test.index)
+    # Resolve IDs by date order because time_aware_split resets the index.
+    held_out = df.sort_values("published_date").reset_index(drop=True).loc[test.index]
+    write_prediction_sample_artifact(
+        held_out, predictions_dir / "predictions.csv", n_rows=3, predictions=predictions
+    )
 
     # Actual target distribution and confusion matrix PNG artifacts for requested figure directory.
     write_target_distribution_plot(df, figures_dir / "target_distribution.png")
-    write_confusion_matrix_plot(df["is_declining_label"].head(10), df["is_declining_label"].head(10), figures_dir / "confusion_matrix.png")
+    write_confusion_matrix_plot(test["is_declining_label"], predictions, figures_dir / "confusion_matrix.png")
 
     print(f"Loaded {len(df)} rows from {RAW_DATA_PATH}")
     print(f"Experiment table rows: {len(results)}")

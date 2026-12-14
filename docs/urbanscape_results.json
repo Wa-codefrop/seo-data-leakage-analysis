@@ -1,0 +1,58 @@
+{
+  "dataset_sha256": "18607c381310bd8f9bf935846a4f2240496c953c21332cb204454d6b8262d2d2",
+  "target": "Organic_Traffic >= training 75th percentile",
+  "threshold": 7464.0,
+  "split_rows": {
+    "train": 6997,
+    "validation": 1499,
+    "test": 1500
+  },
+  "test_positive_rate": 0.25933333333333336,
+  "restricted_features": [
+    "Primary Keywords",
+    "Secondary Keywords",
+    "Long-Tail Keywords",
+    "Location",
+    "Media Type",
+    "Device Type",
+    "Keyword_Difficulty",
+    "Page_Load_Time (sec)",
+    "Core_Web_Vitals_LCP (sec)",
+    "Core_Web_Vitals_FID (ms)",
+    "Core_Web_Vitals_CLS",
+    "Technical_SEO_Errors",
+    "Time_to_First_Byte_TTFB (ms)"
+  ],
+  "versions": {
+    "python": "3.12.16",
+    "pandas": "2.2.3",
+    "numpy": "2.3.5",
+    "scikit-learn": "1.8.0"
+  },
+  "results": [
+    {
+      "feature_set": "safe",
+      "model": "logistic_regression",
+      "f1": 0.36053811659192825,
+      "roc_auc": 0.5317241235691692
+    },
+    {
+      "feature_set": "safe",
+      "model": "random_forest",
+      "f1": 0.0,
+      "roc_auc": 0.5181059237029102
+    },
+    {
+      "feature_set": "leaky",
+      "model": "logistic_regression",
+      "f1": 0.9848101265822785,
+      "roc_auc": 0.9999213288938148
+    },
+    {
+      "feature_set": "leaky",
+      "model": "random_forest",
+      "f1": 1.0,
+      "roc_auc": 1.0
+    }
+  ]
+}
